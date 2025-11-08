@@ -25,14 +25,14 @@ export function MainMenu() {
   const handleCreateRoom = () => {
     if (playerName.trim()) {
       connectWebSocket();
-      setTimeout(() => createRoom(), 100);
+      createRoom();
     }
   };
 
   const handleJoinRoom = () => {
     if (playerName.trim() && roomCodeInput.trim()) {
       connectWebSocket();
-      setTimeout(() => joinRoom(roomCodeInput.toUpperCase()), 100);
+      joinRoom(roomCodeInput.toUpperCase());
     }
   };
 

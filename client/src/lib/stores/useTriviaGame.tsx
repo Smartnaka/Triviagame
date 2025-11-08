@@ -79,10 +79,33 @@ export const useTriviaGame = create<TriviaGameState>((set, get) => ({
   setDifficulty: (difficulty) => set({ difficulty }),
 
   connectWebSocket: () => {
-    const ws = new WebSocket(`ws://${window.location.host}/ws`);
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
     
     ws.onopen = () => {
       console.log("WebSocket connected");
+      const state = get();
+      
+      if (state.phase === "menu" && state.playerName) {
+        const pendingAction = (ws as any)._pendingAction;
+        if (pendingAction) {
+          if (pendingAction.type === "create") {
+            ws.send(JSON.stringify({
+              type: "create_room",
+              playerName: state.playerName,
+              category: state.category,
+              difficulty: state.difficulty
+            }));
+          } else if (pendingAction.type === "join" && pendingAction.roomId) {
+            ws.send(JSON.stringify({
+              type: "join_room",
+              roomId: pendingAction.roomId,
+              playerName: state.playerName
+            }));
+          }
+          delete (ws as any)._pendingAction;
+        }
+      }
     };
 
     ws.onmessage = (event) => {
@@ -187,24 +210,32 @@ export const useTriviaGame = create<TriviaGameState>((set, get) => ({
 
   createRoom: () => {
     const { ws, playerName, category, difficulty } = get();
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
-        type: "create_room",
-        playerName,
-        category,
-        difficulty
-      }));
+    if (ws) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "create_room",
+          playerName,
+          category,
+          difficulty
+        }));
+      } else {
+        (ws as any)._pendingAction = { type: "create" };
+      }
     }
   },
 
   joinRoom: (roomId: string) => {
     const { ws, playerName } = get();
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
-        type: "join_room",
-        roomId,
-        playerName
-      }));
+    if (ws) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "join_room",
+          roomId,
+          playerName
+        }));
+      } else {
+        (ws as any)._pendingAction = { type: "join", roomId };
+      }
     }
   },
 
